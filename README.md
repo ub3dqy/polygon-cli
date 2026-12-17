@@ -246,17 +246,37 @@ socat - UNIX-CONNECT:/var/folders/zs/k8swqskj1t79cgnjh6yt0fqm0000gn/T/geth.ipc
 {"id": 1, "method": "eth_subscribe", "params": ["newHeads"]}
 ```
 
-Useful RPCs when testing.
+For the read-only Polygon PoS examples, set `POLYGON_RPC_URL` to a mainnet HTTPS endpoint. To find a provider, list public mainnet RPC plans and their history settings from the [Chain.Love](https://chain.love) Polygon catalog.
 
 ```bash
-curl -v -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0", "id": 1, "method": "net_version", "params": []}' https://polygon-rpc.com
-curl -v -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0", "id": 1, "method": "eth_blockNumber", "params": []}' https://polygon-rpc.com
-curl -v -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0", "id": 1, "method": "eth_getBlockByNumber", "params": ["0x1DE8531", true]}' https://polygon-rpc.com
-curl -v -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0", "id": 1, "method": "clique_getSigner", "params": ["0x1DE8531", true]}' https://polygon-rpc.com
-curl -v -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0", "id": 1, "method": "eth_getBalance", "params": ["0x85da99c8a7c2c95964c8efd687e95e632fc533d6", "latest"]}' https://polygon-rpc.com
-curl -v -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0", "id": 1, "method": "eth_getCode", "params": ["0x79954f948079ee9ef1d15eff3e07ceaef7cdf3b4", "latest"]}' https://polygon-rpc.com
+curl -fsSL https://github.com/Chain-Love/chain-love/releases/latest/download/polygon.json |
+  jq -r '.apis[] | select(.chain == "mainnet" and .apiType == "RPC" and .planType == "Public")
+    | [.provider, .historicalData] | @tsv'
+```
 
+The examples run only if the endpoint reports Polygon PoS mainnet (chain ID `0x89`, or 137). Providers can still differ in how far back they serve blocks and whether they support `clique_getSigner`.
 
+```bash
+polygon_rpc() {
+  curl -fgsS --max-time 20 -H 'Content-Type: application/json' --data "$1" -- "${POLYGON_RPC_URL:?Set POLYGON_RPC_URL first}"
+}
+
+if reply=$(polygon_rpc '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","params":[]}') &&
+  jq -se 'length == 1 and (.[0] | .id == 1 and .result == "0x89" and .error == null)' <<< "$reply" >/dev/null; then
+  polygon_rpc '{"jsonrpc":"2.0", "id": 1, "method": "net_version", "params": []}'
+  polygon_rpc '{"jsonrpc":"2.0", "id": 1, "method": "eth_blockNumber", "params": []}'
+  polygon_rpc '{"jsonrpc":"2.0", "id": 1, "method": "eth_getBlockByNumber", "params": ["0x1DE8531", true]}'
+  polygon_rpc '{"jsonrpc":"2.0", "id": 1, "method": "clique_getSigner", "params": ["0x1DE8531", true]}'
+  polygon_rpc '{"jsonrpc":"2.0", "id": 1, "method": "eth_getBalance", "params": ["0x85da99c8a7c2c95964c8efd687e95e632fc533d6", "latest"]}'
+  polygon_rpc '{"jsonrpc":"2.0", "id": 1, "method": "eth_getCode", "params": ["0x79954f948079ee9ef1d15eff3e07ceaef7cdf3b4", "latest"]}'
+else
+  echo "Could not verify Polygon PoS mainnet. Check POLYGON_RPC_URL." >&2
+fi
+```
+
+Run the following calls against your local node. Keep load tests on a node you control.
+
+```bash
 curl -v -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0", "id": 1, "method": "txpool_inspect", "params": []}' http://localhost:8545
 curl -v -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0", "id": 1, "method": "txpool_status", "params": []}' http://localhost:8545
 curl -v -H 'Content-Type: application/json' -d '{"jsonrpc":"2.0", "id": 1, "method": "eth_gasPrice", "params": []}' http://localhost:8545
